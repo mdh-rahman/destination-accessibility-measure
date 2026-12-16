@@ -267,6 +267,14 @@ measures:
     modes: [drive, walk_transit]
     periods: [am_peak]
 
+  urgent_care_clinic_third_nearest:
+    inventory: urgent_care_clinics
+    method: kth_nearest_time
+    k: 3
+    opportunity_fields: [facility_count]
+    modes: [drive, walk_transit]
+    periods: [am_peak]
+
 workflows:
   destination_preparation: case-studies/austin/destinations/README.md
   accessibility_runner: workflows/03_accessibility/run_accessibility.R

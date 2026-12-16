@@ -86,7 +86,8 @@ See [population-access](population-access/README.md) for the Austin demographic 
 ## Shared Austin data for team analysis
 
 The dated team snapshot is stored in the existing UT/City SharePoint project
-library under `index-development/data/dam-accessibility/2026-11-03/`.
+library under `index-development/data/dam-accessibility/`. Use the latest matched
+snapshot and its `manifest.json`; earlier snapshots are retained for reproducibility.
 Set `DAM_DATA_DIR` to that folder's local synced path (or supply `--data-dir`).
 The portable example runs from either DAM or the main Austin repository:
 
@@ -108,3 +109,16 @@ The downstream example requires only Python 3. Never overwrite a shared snapshot
 ### Center and clinic update — 2026-11-17
 
 Six recalculated AM nearest-facility series cover 13,189 H8 origins for community/social/recreation centers, senior centers, and urgent care/clinics, each by drive and transit plus walking. See `case-studies/austin/destinations/center_clinic_update/HANDOVER.txt`. The new shared snapshot appends these series and preserves November 3 measures as historical; it does not relabel old results. Existing equity summaries in that snapshot retain their original definitions.
+
+### December accessibility update
+
+The December 15 analysis adds 15-minute transit-plus-walking indicators for nine
+current destination types, their reachable-type count, and third-nearest urgent
+care/clinics travel times for both modes. It retains the existing 72-location
+clinic inventory and reuses saved AM matrices. The package also includes grocery
+and clinic qualification flags for reviewing destination-choice bonuses.
+
+Run `workflows/04_shared_data/build_december_access_update.py --root DAM_ROOT
+--baseline NOVEMBER_SNAPSHOT --output NEW_SNAPSHOT` after running the new
+`urgent_care_clinic_third_nearest` scenario for both modes. See
+[the handover guide](docs/december-2026-handover.md) for commands and integration.
