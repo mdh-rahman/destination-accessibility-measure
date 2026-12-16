@@ -1,7 +1,7 @@
 {
-  "generated_utc": "2026-11-17T17:12:45.478002+00:00",
-  "series": 53,
-  "summary_rows": 1272,
+  "generated_utc": "2026-12-16T04:04:13.403743+00:00",
+  "series": 64,
+  "summary_rows": 1536,
   "groups": 12,
   "regions": [
     "metro",
@@ -15,6 +15,14 @@
     {
       "path": "case-studies/austin/data/processed/population_access/block_group_h8_crosswalk.csv",
       "sha256": "30207442837f348ceefdc46f305edbfdc03c31f4784306e5fa91c8b5643ef6c8"
+    },
+    {
+      "path": "population-access/scripts/build_equity_review.py",
+      "sha256": "8a0d16f54af0101bf2939aba8a0e745251d76443fd0a442a8fade089addace39"
+    },
+    {
+      "path": "population-access/scripts/equity_review_template.html",
+      "sha256": "f5f55a7a7308fbf8e64437beface4f83b066b39365d4735f8a873ab261825df9"
     },
     {
       "path": "case-studies/austin/data/raw/population_access/review_expanded/acs2024_150_48021_d267fd1ab0.json",
@@ -275,6 +283,22 @@
     {
       "path": "case-studies/austin/outputs/working/urgent_care_clinic_nearest/walk_transit/am_peak/run_manifest.json",
       "sha256": "81ba9ea51197c0916a307270260d5fba6c703fb333065b6f2ae8d34ac7264178"
+    },
+    {
+      "path": "case-studies/austin/outputs/working/urgent_care_clinic_third_nearest/drive/am_peak/accessibility.csv",
+      "sha256": "fa8e975cba69b2b971a74cd6c10e52aa9428789a2c1ddc6fc4a59823d51857ec"
+    },
+    {
+      "path": "case-studies/austin/outputs/working/urgent_care_clinic_third_nearest/drive/am_peak/run_manifest.json",
+      "sha256": "8807927cc121fa33f13b6d0349550460fbc3a22c640bb534dd0f7d925533d350"
+    },
+    {
+      "path": "case-studies/austin/outputs/working/urgent_care_clinic_third_nearest/walk_transit/am_peak/accessibility.csv",
+      "sha256": "e465009bce1f6cc3fe7472836c4c61e36b322c6019a90d2ad1a7413df63d876c"
+    },
+    {
+      "path": "case-studies/austin/outputs/working/urgent_care_clinic_third_nearest/walk_transit/am_peak/run_manifest.json",
+      "sha256": "7b5c65100ba2b2b9580a0f7ae128521abf553d61ec75ed7b7fcf8fb448ae4a60"
     }
   ]
 }

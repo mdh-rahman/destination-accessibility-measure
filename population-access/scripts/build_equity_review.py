@@ -26,7 +26,7 @@ LABELS={'childcare_nearest':'Nearest childcare facility','essential_destinations
 
 for obsolete in ("public_center_nearest", "urgent_care_nearest", "urgent_care_third_nearest"):
     LABELS.pop(obsolete)
-LABELS.update({"community_social_recreation_nearest":"Nearest community/social/recreation center", "senior_center_nearest":"Nearest senior center", "urgent_care_clinic_nearest":"Nearest urgent care/clinic"})
+LABELS.update({"community_social_recreation_nearest":"Nearest community/social/recreation center", "senior_center_nearest":"Nearest senior center", "urgent_care_clinic_nearest":"Nearest urgent care/clinic", "urgent_care_clinic_third_nearest":"Third-nearest urgent care/clinic"})
 
 def quantile(x,w,p):
     ok=(w>0)&np.isfinite(w)&~np.isnan(x)
@@ -80,13 +80,26 @@ def main():
     areas={'metro':np.ones(len(pop),bool),'austin':pop.region.eq('austin').to_numpy()}
     assert areas['austin'].any(), 'Austin membership missing'
     data={'groups':[dict(zip(['id','label','unit','reference','reference_label'],g)) for g in GROUPS], 'ids':ids,'maps':maps,'county':county,'city':cityrings,'austin':np.flatnonzero(areas['austin']).tolist(),'population':{g:clean(pop[g].to_numpy()) for g in set([x[0] for x in GROUPS]+[x[3] for x in GROUPS]+['total_population'])},'coordinates':clean(pop[['longitude','latitude']].to_numpy()),'series':[]}
-    rows=[]; inputs=[poppath,crosspath]+family_sources; qa=[]
+    rows=[]; inputs=[poppath,crosspath,Path(__file__),Path(__file__).with_name('equity_review_template.html')]+family_sources; qa=[]
     for path in sorted((root/'case-studies/austin/outputs/working').glob('*/ */am_peak/accessibility.csv'.replace(' ',''))):
         scenario,mode=path.parts[-4:-2]
         if scenario not in LABELS or mode not in ['drive','walk_transit']: continue
         inputs.append(path); frame=pd.read_csv(path); manifest=json.loads(path.with_name('run_manifest.json').read_text()); cap=float(manifest['maximum_trip_minutes']); inputs.append(path.with_name('run_manifest.json'))
         if scenario=='jobs_cumulative': frame=frame[frame.parameter_value.isin([15,30] if mode=='drive' else [30,60])]
         if scenario=='park_reachable_supply': frame=frame[frame.opportunity_field.eq('acreage')]
+        # Match the nine 15-minute indicators in the public map. Explicit modeled
+        # non-reach is 0; missing inputs remain missing, never silently zero.
+        indicator_scenarios={'grocery_nearest','childcare_nearest','pharmacy_nearest',
+            'urgent_care_clinic_nearest','hospital_nearest','park_nearest',
+            'library_nearest','community_social_recreation_nearest','senior_center_nearest'}
+        if mode=='walk_transit' and scenario in indicator_scenarios:
+            derived=frame.copy()
+            known=(derived.is_reachable.eq(True)&derived.access_value.notna())|derived.is_reachable.eq(False)
+            derived['access_value']=np.where(known,(derived.access_value.le(15)&derived.is_reachable.eq(True)).astype(float),np.nan)
+            derived['measure']='threshold_indicator'; derived['opportunity_field']='reachable'
+            derived['parameter_name']='cutoff_minutes'; derived['parameter_value']=15
+            derived['is_reachable']=known
+            frame=pd.concat([frame,derived],ignore_index=True)
         for (field,parameter),sub in frame.groupby(['opportunity_field','parameter_value']):
             assert sub.geography_id.is_unique
             sub=sub.set_index('geography_id').reindex(ids); time=sub.measure.dropna().iloc[0]=='kth_nearest_time'
@@ -97,18 +110,25 @@ def main():
             values=raw.copy(); values[unreachable]=np.inf; values[~valid]=np.nan
             assert not np.any(values[np.isfinite(values)]<0)
             if time: assert np.all(values[np.isfinite(values)]<=cap+0.001)
+            parameter=int(parameter)
+            indicator=field=='reachable'
+            unit='indicator' if indicator else 'minutes' if time else 'acres' if scenario=='park_reachable_supply' else 'types' if scenario=='essential_destinations' else 'jobs'
             key=f'{scenario}__{mode}__{field}__{parameter}'
-            entry={'key':key,'scenario':scenario,'mode':mode,'field':field,'parameter':int(parameter),'title':LABELS[scenario],'time':time,'cap':cap,'values':clean(raw),'valid':np.flatnonzero(valid).tolist(),'unreachable':np.flatnonzero(unreachable).tolist(),'regions':{}}
+            entry={'key':key,'scenario':scenario,'mode':mode,'field':field,'parameter':int(parameter),'title':LABELS[scenario],'time':time,'indicator':indicator,'unit':unit,'cap':cap,'values':clean(raw),'valid':np.flatnonzero(valid).tolist(),'unreachable':np.flatnonzero(unreachable).tolist(),'regions':{}}
             xmax=cap if time else max(1.,float(np.nanmax(raw)))
             points=np.unique(np.r_[0,np.linspace(0,xmax,201),np.geomspace(max(.001,xmax/100000),xmax,201)]) if not time else np.linspace(0,cap,181)
             if scenario=='essential_destinations': points=np.arange(9)
+            if indicator: points=np.array([0.,1.])
             for region,mask in areas.items():
                 threshold=quantile(values[mask],pop.total_population.to_numpy(float)[mask],.75 if time else .25)
+                if indicator: threshold=0.
                 low=((values>=threshold) if time else (values<=threshold)) & valid
                 area_label='Austin' if region=='austin' else 'Metro'
                 policy=area_label+' resident-weighted '+('75th percentile of travel time (ties included)' if time else '25th percentile of supply (ties included)')
                 if not np.isfinite(threshold): policy=area_label+': not reached within modeled limit (75th percentile exceeds limit)'
                 if not time and threshold==0: policy=area_label+': zero reachable supply (25th percentile is zero)'
+
+                if indicator: policy=area_label+': no eligible destination reached within 15 minutes (indicator = 0)'
 
                 def stats(col):
                     weight=pop[col].to_numpy(float); good=mask & valid & np.isfinite(weight)&(weight>0); total=np.nansum(weight[mask]); included=weight[good].sum()
@@ -124,7 +144,7 @@ def main():
                 groups={g:stats(g) for g,*_ in GROUPS}; entry['regions'][region]={'groups':groups,'references':references,'threshold':clean(threshold),'policy':policy,'low':np.flatnonzero(low & mask).tolist()}
                 for g,label,unit,reference,ref_label in GROUPS:
                     s=groups[g]; ref=references[reference]
-                    row={'series':key,'destination':LABELS[scenario],'mode':mode,'region':region,'opportunity_field':field,'parameter':parameter,'unit':'minutes' if time else ('acres' if scenario=='park_reachable_supply' else 'types' if scenario=='essential_destinations' else 'jobs'),'group':g,'group_label':label,'weight_unit':unit,'reference_label':ref_label,'estimated_group_count':s['weight'],'data_coverage_pct':s['coverage_pct'],'mean':s['mean'],'reachable_only_mean':s['reachable_only_mean'],'low_access_pct':s['low_pct'],'reference_low_access_pct':ref['low_pct'],'low_access_gap_percentage_points':s['low_pct']-ref['low_pct'],'not_reached_within_limit_pct':s['no_route_pct'],'zero_supply_pct':s['zero_pct'],'area_threshold':clean(threshold),'benchmark_region':region,'threshold_rule':policy,'routing_limit_minutes':cap}
+                    row={'series':key,'destination':LABELS[scenario],'mode':mode,'region':region,'opportunity_field':field,'parameter':parameter,'unit':unit,'group':g,'group_label':label,'weight_unit':unit,'reference_label':ref_label,'estimated_group_count':s['weight'],'data_coverage_pct':s['coverage_pct'],'mean':s['mean'],'reachable_only_mean':s['reachable_only_mean'],'low_access_pct':s['low_pct'],'reference_low_access_pct':ref['low_pct'],'low_access_gap_percentage_points':s['low_pct']-ref['low_pct'],'not_reached_within_limit_pct':s['no_route_pct'],'zero_supply_pct':s['zero_pct'],'area_threshold':clean(threshold),'benchmark_region':region,'threshold_rule':policy,'routing_limit_minutes':cap}
                     for j,name in enumerate(['p25','median','p75']):
                         row[name]=s['q'][j]; row[name+'_exceeds_limit']=s['q_censored'][j]; row['reference_'+name]=ref['q'][j]; row['reference_'+name+'_exceeds_limit']=ref['q_censored'][j]
                     for j,name in enumerate(['p10','p90']):
@@ -140,7 +160,7 @@ def main():
     (out/'review.html').write_text(template.replace('__DATA__',payload))
     manifest={'generated_utc':datetime.now(timezone.utc).isoformat(),'series':len(data['series']),'summary_rows':len(rows),'groups':len(GROUPS),'regions':list(areas),'inputs':[{'path':str(p.relative_to(root)),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in inputs]}
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2))
-    (out/'README.txt').write_text('LOCAL REVIEW — not published\nOpen review.html directly in a browser; no server or internet required.\nOutputs: group_comparisons.csv (all group summaries), quality_checks.csv, manifest.json.\nUse selectors for destination, mode, threshold/job type, geography and population. Save chart buttons export SVG; the map exports PNG.\nMethods: counts weight accessibility at H3 origins. Quantiles use the inverse weighted empirical CDF. Non-reached travel times are right-censored, never assigned the limit as an observed value; full means are blank if any weighted origins are censored. Conditional means are explicitly labeled. Missing access is excluded with coverage reported.\nLow access uses the selected-area resident-weighted 75th percentile of travel time or 25th percentile of supply. Threshold ties are included, so the low-access share can exceed 25%. Zero supply thresholds select zero supply; censored time thresholds select all non-reached origins. Austin and metro each use their own distribution; a fixed threshold applies to all groups within the selected area. It is relative disadvantage, not an adequacy standard. Reference weights follow each group denominator.\nACS 2020–2024 five-year estimates allocated using 2020 Census block population crosswalks. Household/family allocation uses population as a proxy. Disability is allocated from tracts. Unmatched population cells remain unknown. Groups overlap. Boxes show weighted 25th–75th percentiles with a median line; whiskers show weighted 10th–90th percentiles. These describe distribution, not confidence intervals. Arrows mark percentiles beyond the routing limit; tails beyond whiskers are not plotted.\nAustin uses existing H3 city membership, not new boundary clipping. Destination availability outside the region is unchanged. Transit represents supplied GTFS/routing coverage, not all regional service or disability-specific routing. Auto for no-vehicle households is hypothetical. Park acres are reachable inventory supply, not per-capita provision, quality or usable acreage.\nReview source models and service calendar before treating these outputs as final. Prior capped summaries and the public website are not modified; this folder supersedes them for this demographic review only.\nLiterature: https://dashboard.transitcenter.org/about ; https://ipea.github.io/aopdata/articles/access_inequality.html ; https://mobilizingjustice.ca/tools-and-guidelines/ ; https://doi.org/10.1007/s11116-023-10460-7\nRebuild: python population-access/scripts/build_equity_review.py --root /path/to/destination-accessibility-measure\n')
+    (out/'README.txt').write_text('POPULATION ACCESSIBILITY REVIEW\nOpen review.html directly in a browser; no server or internet required.\nOutputs: group_comparisons.csv (all group summaries), quality_checks.csv, manifest.json.\nUse selectors for destination, mode, threshold/job type, geography and population. Save chart buttons export SVG; the map exports PNG.\nMethods: counts weight accessibility at H3 origins. Quantiles use the inverse weighted empirical CDF. Non-reached travel times are right-censored, never assigned the limit as an observed value; full means are blank if any weighted origins are censored. Conditional means are explicitly labeled. Missing access is excluded with coverage reported.\nLow access uses the selected-area resident-weighted 75th percentile of travel time or 25th percentile of supply. Threshold ties are included, so the low-access share can exceed 25%. Zero supply thresholds select zero supply; censored time thresholds select all non-reached origins. Austin and metro each use their own distribution; a fixed threshold applies to all groups within the selected area. It is relative disadvantage, not an adequacy standard. Reference weights follow each group denominator.\nACS 2020–2024 five-year estimates allocated using 2020 Census block population crosswalks. Household/family allocation uses population as a proxy. Disability is allocated from tracts. Unmatched population cells remain unknown. Groups overlap. Boxes show weighted 25th–75th percentiles with a median line; whiskers show weighted 10th–90th percentiles. These describe distribution, not confidence intervals. Arrows mark percentiles beyond the routing limit; tails beyond whiskers are not plotted.\nAustin uses existing H3 city membership, not new boundary clipping. Destination availability outside the region is unchanged. Transit represents supplied GTFS/routing coverage, not all regional service or disability-specific routing. Auto for no-vehicle households is hypothetical. Park acres are reachable inventory supply, not per-capita provision, quality or usable acreage.\nReview source models and service calendar before treating these outputs as final. Public website assets are updated separately with publish_population.py.\nLiterature: https://dashboard.transitcenter.org/about ; https://ipea.github.io/aopdata/articles/access_inequality.html ; https://mobilizingjustice.ca/tools-and-guidelines/ ; https://doi.org/10.1007/s11116-023-10460-7\nFor 15-minute indicators, 1 means within the total modeled transit/walk budget and 0 means not within it. Low access is fixed at 0 for these binary measures; it is not a percentile classification. Group means give the fraction with access. Missing inputs remain missing.\nRebuild: python population-access/scripts/build_equity_review.py --root /path/to/destination-accessibility-measure\n')
     print(json.dumps({'output':str(out),'series':len(data['series']),'rows':len(rows),'html_MB':round((out/'review.html').stat().st_size/1e6,2)}))
 
 if __name__=='__main__': main()
