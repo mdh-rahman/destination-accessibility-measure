@@ -14,7 +14,7 @@ window.syncEquity=syncEquity;
 $('equityViewButton').onclick=()=>{
  equityOpen=true;document.querySelector('.map-panel').classList.add('equity-active');$('equityPanel').hidden=false;$('equityViewButton').classList.add('active');$('mapViewButton').classList.remove('active');
  if(state.populationGroup==='total_population'){$('populationGroup').value='below_200_poverty';state.populationGroup='below_200_poverty';render();updateURL();}
- if(!$('equityFrame').getAttribute('src'))$('equityFrame').src='population-review/review.html?embedded=1';
+ if(!$('equityFrame').getAttribute('src'))$('equityFrame').src='population-review/review.html?embedded=1&v=20261216charts';
  syncEquity();updateURL();
 };
 $('mapViewButton').onclick=()=>{equityOpen=false;document.querySelector('.map-panel').classList.remove('equity-active');$('equityPanel').hidden=true;$('equityViewButton').classList.remove('active');$('mapViewButton').classList.add('active');map.invalidateSize();updateURL();};
