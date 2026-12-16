@@ -289,6 +289,31 @@
         "drive:am_peak": "data/results/urgent_care_clinic_nearest__drive__am_peak.json",
         "walk_transit:am_peak": "data/results/urgent_care_clinic_nearest__walk_transit__am_peak.json"
       }
+    },
+    {
+      "id": "urgent_care_clinic_third_nearest",
+      "destination": "Urgent care/clinics \u00b7 third nearest",
+      "short": "Urgent care/clinics",
+      "measure": "time",
+      "description": "Travel time to the third-nearest urgent-care facility or clinic",
+      "source": "Reviewed 72-location urgent care/clinics inventory; December accessibility update",
+      "inventory_count": 72,
+      "modes": [
+        "drive",
+        "walk_transit"
+      ],
+      "periods": [
+        "am_peak"
+      ],
+      "files": {
+        "drive:am_peak": "data/results/urgent_care_clinic_third_nearest__drive__am_peak.json",
+        "walk_transit:am_peak": "data/results/urgent_care_clinic_third_nearest__walk_transit__am_peak.json"
+      }
     }
-  ]
+  ],
+  "december_update": {
+    "snapshot": "2026-12-16",
+    "source_commit": "68a9278053b6e2779c39722327f96dc5ef651030",
+    "origins": 13189
+  }
 }

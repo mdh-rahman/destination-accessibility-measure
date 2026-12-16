@@ -5,9 +5,10 @@ window.equityViewActive=()=>equityOpen;
 function syncEquity(){
  if(requestedEquity&&!equityOpen){requestedEquity=false;$('equityViewButton').click();return;}
  if(!equityOpen)return;
- const unsupported=state.mode==='comparison'||(state.scenario==='essential_destinations'&&state.series==='mean_nearest__8');
+ const newMeasure=state.scenario==='urgent_care_clinic_third_nearest'||state.series==='reachable__15';
+ const unsupported=newMeasure||state.mode==='comparison'||(state.scenario==='essential_destinations'&&state.series==='mean_nearest__8');
  $('equityMessage').hidden=!unsupported;$('equityFrame').hidden=unsupported;
- if(unsupported){$('equityMessage').textContent=state.mode==='comparison'?'Choose Auto or Transit + walk to inspect the population-weighted distributions for that mode.':'The eight-category average is unavailable for incomplete baskets. To compare all populations without dropping these origins, choose “Destination types within 15, 30 or 60 minutes.” Click an origin in Map to inspect the eight component times and the number of categories reached.';return;}
+ if(unsupported){$('equityMessage').textContent=newMeasure?'The December measures are available in Map, including the linked population charts on the right. The separate precomputed Chart report has not been regenerated for these measures.':state.mode==='comparison'?'Choose Auto or Transit + walk to inspect the population-weighted distributions for that mode.':'The eight-category average is unavailable for incomplete baskets. To compare all populations without dropping these origins, choose “Destination types within 15, 30 or 60 minutes.” Click an origin in Map to inspect the eight component times and the number of categories reached.';return;}
  if(equityReady)$('equityFrame').contentWindow.postMessage({type:'dam-equity-selection',scenario:state.scenario,mode:state.mode,series:state.series,region:state.region,group:state.populationGroup},location.origin);
 }
 window.syncEquity=syncEquity;
